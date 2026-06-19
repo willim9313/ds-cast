@@ -3,6 +3,8 @@ name = "ds-cast"
 version = "0.1.0"
 description = "DS-CAST — Code, Analysis & Structured Task. An automated data science framework inspired by DS-STAR, built to run symbiotically with Claude Code agents."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     # Deterministic helpers (dsstar-run/plan/state) are pure stdlib.

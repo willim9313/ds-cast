@@ -96,6 +96,13 @@ cp your_data.csv data/          # 把輸入丟進 data/
 輔助 CLI 可透過 `uv run dsstar-run` / `uv run dsstar-plan` / `uv run dsstar-state` 使用。
 當你在 Claude Code 中打開這個專案時，`.claude/` 目錄會自動接好 subagents、skills 與 hooks。
 
+## 授權
+
+採用 [Apache License 2.0](LICENSE) 授權 © 2026 William Huang。
+
+本專案是依 DS-STAR 論文（[arXiv:2509.21825](https://arxiv.org/abs/2509.21825)，CC BY 4.0）
+獨立進行的 clean-room 重新實作；不含原作者的任何程式碼，亦未與其有任何關聯或獲其背書。
+
 ---
 
 <p align="center"><sub>啟發自 DS-STAR（arXiv:2509.21825）。為 Claude Code 而打造。</sub></p>

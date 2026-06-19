@@ -103,6 +103,14 @@ CLIs are available via `uv run dsstar-run` / `uv run dsstar-plan` / `uv run dsst
 The `.claude/` directory wires the subagents, skills, and hooks automatically when you
 open the project in Claude Code.
 
+## License
+
+Licensed under the [Apache License 2.0](LICENSE) © 2026 William Huang.
+
+This is an independent, clean-room re-implementation inspired by the DS-STAR paper
+([arXiv:2509.21825](https://arxiv.org/abs/2509.21825), CC BY 4.0); it ships no code from
+the authors and is not affiliated with or endorsed by them.
+
 ---
 
 <p align="center"><sub>Inspired by DS-STAR (arXiv:2509.21825). Built for Claude Code.</sub></p>
