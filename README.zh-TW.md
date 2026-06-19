@@ -36,7 +36,11 @@ LLM 只負責語意判斷，而每一個會變更狀態的動作 —— verdict 
 ```
 
 對於**開放式**問題，`/ds-research`（DS-STAR+）會把問題拆解成多個子問題，
-在各自隔離的 headless 子 run 上跑核心迴圈，最後寫出一份附引用的報告。
+在各自隔離的 headless 子 run 上跑核心迴圈 ——**嚴格一次只跑一個**。一個決定論式的
+游標（`dsstar-state subq-next`）追蹤進度，所以已完成的子問題會被「落袋」，被中斷的那一個
+會**從它的 `iter` 續跑**（從未推進過的子 run 永遠不會被誤判成完成）。協調器只負責拆題與
+撰寫附引用的報告；每個子 run 的 Coder 釘在 **Sonnet**。序列化是刻意的 —— 所有 session
+共用同一個用量額度，平行展開可能一次把額度耗盡、並讓所有進行中的工作同時付諸流水。
 
 ## DS-STAR → Claude Code 的對應
 
@@ -51,6 +55,10 @@ LLM 只負責語意判斷，而每一個會變更狀態的動作 —— verdict 
 | Generator（DS-STAR+） | subagent `ds-generator` | Sonnet |
 | Finalizer / Writer | skills `/ds-finalize`、`/ds-research` | 主 session |
 
+> 各 subagent 的層級由其 frontmatter 設定。在 `/ds-research` 中，協調器與每個子 run 的
+> Coder 都跑在 **Sonnet**（以 `claude -p --model sonnet` 釘住）；**Opus** 保留給最吃推理的
+> 直接 `/ds-star` 寫程式（互動 session 的層級可用 `/model` 選擇）。
+
 ## 為什麼它夠穩健（設計不變式）
 
 - **把關機制從不信任 LLM 寫的旗標。** `loop_controller` 純粹依據決定論式的產物來決定
@@ -63,12 +71,15 @@ LLM 只負責語意判斷，而每一個會變更狀態的動作 —— verdict 
   並從歷史中昇級那個 `exec-ok`、分數最高、且未被取代的快照。
 - **每個事實只有單一真實來源：** 計畫只存在於 `plan.md`；`iter`/`status`/
   `termination_reason` 只由 `dsstar-state` 寫入。
+- **研究 fan-out 是序列且可續跑的。** 子問題一次只跑一個；`dsstar-state subq-next` 游標
+  會把已完成的工作落袋，並讓被中斷的子 run 從它的 `iter` 續跑，所以撞到用量上限只會損失
+  正在進行的那一個（標記為 `aborted_quota`）—— 而非整個 run。
 
 ## 目錄結構
 
 ```
 CLAUDE.md            協定總覽 + 主 session 規則（先讀這個）
-pyproject.toml       uv 依賴 + console_scripts（dsstar-run/plan/state）
+pyproject.toml       uv 依賴 + console_scripts（dsstar-run/plan/state/finalize）
 src/dsstar/          決定論式的輔助腳本（純 stdlib）
 .claude/
   settings.json      hook 註冊 + 權限 allowlist

@@ -38,8 +38,13 @@ forgetful model*.
 ```
 
 For **open-ended** questions, `/ds-research` (DS-STAR+) decomposes the query into
-sub-questions, runs the core loop on each in isolated headless sub-runs, and writes a
-cited report.
+sub-questions and runs the core loop on each in an isolated headless sub-run —
+**strictly one at a time**. A deterministic cursor (`dsstar-state subq-next`) tracks
+progress, so finished sub-questions are banked and an interrupted one **resumes from
+its `iter`** (a sub-run that never advanced is never mistaken for done). The
+orchestrator only decomposes and writes the cited report; each sub-run's Coder is
+pinned to **Sonnet**. The sequential design is deliberate — every session shares one
+usage budget, so a parallel fan-out can exhaust it and lose all in-flight work at once.
 
 ## The DS-STAR → Claude Code mapping
 
@@ -53,6 +58,11 @@ cited report.
 | Debugger | subagent `ds-debugger` | Sonnet |
 | Generator (DS-STAR+) | subagent `ds-generator` | Sonnet |
 | Finalizer / Writer | skills `/ds-finalize`, `/ds-research` | main session |
+
+> Subagent tiers are set in each agent's frontmatter. In `/ds-research`, the
+> orchestrator and every sub-run's Coder run on **Sonnet** (pinned via
+> `claude -p --model sonnet`); reserve **Opus** for the heaviest direct `/ds-star`
+> coding (use `/model` to choose the interactive session's tier).
 
 ## Why it's robust (design invariants)
 
@@ -69,12 +79,16 @@ cited report.
   snapshot from history.
 - **One source of truth per fact:** the plan lives only in `plan.md`; `iter`/`status`/
   `termination_reason` are written only by `dsstar-state`.
+- **The research fan-out is sequential and resumable.** Sub-questions run one at a
+  time; a `dsstar-state subq-next` cursor banks finished work and resumes an
+  interrupted sub-run from its `iter`, so a usage-limit wall costs only the one in
+  flight (marked `aborted_quota`) — not the whole run.
 
 ## Layout
 
 ```
 CLAUDE.md            protocol overview + main-session rules (read this first)
-pyproject.toml       uv deps + console_scripts (dsstar-run/plan/state)
+pyproject.toml       uv deps + console_scripts (dsstar-run/plan/state/finalize)
 src/dsstar/          deterministic helpers (pure stdlib)
 .claude/
   settings.json      hook registration + permission allowlist

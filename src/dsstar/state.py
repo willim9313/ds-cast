@@ -7,6 +7,8 @@ Subcommands (DS-STAR-PLAN §7):
   set-phase <p>        write the advisory-only `status` field
   set-termination <r>  write termination_reason
   merge-descriptions   aggregate descriptions/d_*.md into state.descriptions[]
+  subq-next            research: next sub-question + fresh/resume cursor (B2),
+                       derived from per-sub-run artifacts (iter>=1 = real work)
   show                 print state.json (diagnostics)
 
 The main session is forbidden from hand-writing iter/status/termination/plan.
@@ -24,6 +26,7 @@ from .common import (
     load_state,
     project_root,
     read_json,
+    resolve_run_id,
     run_dir,
     save_state,
     write_json,
@@ -36,6 +39,10 @@ VALID_TERMINATION = {
     "debug_failed",
     "liveness_backstop",
     "abort",
+    # research fan-out: a sub-run that could not run because the shared usage
+    # window was exhausted. Distinct from a real loop outcome so the sequential
+    # orchestrator can resume it (fresh or from its iter) in the next window.
+    "aborted_quota",
 }
 
 
@@ -136,6 +143,80 @@ def cmd_merge_descriptions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _subq_status(parent_run_id: str, sq_id: str) -> tuple[str, int]:
+    """Derive a sub-question's progress PURELY from artifacts (DS-CAST §3).
+
+    Returns (status, iter) where status is one of:
+      - "done":   finalized — outputs/<subrun>/answer.md exists AND iter>=1 AND
+                  termination_reason is set. (The iter>=1 gate is what stops a
+                  quota-killed sub-run, which dies at iter=0, from ever being
+                  mistaken for completed.)
+      - "resume": real progress banked (iter>=1) but not finalized → continue
+                  from this iter, do NOT re-init.
+      - "fresh":  not started or never advanced (no state, or iter==0).
+    """
+    subrun = f"{parent_run_id}-{sq_id}"
+    sub_state = read_json(run_dir(subrun) / "state.json")
+    answer = (project_root() / "outputs" / subrun / "answer.md").is_file()
+    if not sub_state:
+        return ("fresh", 0)
+    it = int(sub_state.get("iter", 0))
+    term = sub_state.get("termination_reason")
+    if answer and it >= 1 and term:
+        return ("done", it)
+    if it >= 1:
+        return ("resume", it)
+    return ("fresh", it)
+
+
+def cmd_subq_next(args: argparse.Namespace) -> int:
+    """B2 cursor: report the next sub-question to work on for a research run,
+    and whether to start fresh or resume — derived from artifacts, then mirrored
+    into state.subq_progress (advisory, like `status`). Drives the sequential,
+    resumable fan-out in /ds-research Phase 2."""
+    run_id = args.run_id or resolve_run_id()
+    sq = read_json(run_dir(run_id) / "subquestions.json")
+    if not sq or not sq.get("subquestions"):
+        print(json.dumps({"error": "no subquestions.json for this run"}))
+        return 1
+    items = sq["subquestions"]
+    done: list[str] = []
+    pending: list[str] = []
+    nxt: dict | None = None
+    for it in items:
+        sid = it["id"]
+        status, riter = _subq_status(run_id, sid)
+        if status == "done":
+            done.append(sid)
+            continue
+        pending.append(sid)
+        if nxt is None:
+            nxt = {
+                "id": sid,
+                "subrun": f"{run_id}-{sid}",
+                "action": "resume" if status == "resume" else "fresh",
+                "resume_iter": riter,
+                "question": it.get("question", ""),
+            }
+    # mirror the cursor into research state (advisory; authoritative source is
+    # always the per-sub-run artifacts above).
+    state = load_state(run_id)
+    state["subq_progress"] = {
+        "total": len(items),
+        "done": done,
+        "pending": pending,
+        "current": nxt["id"] if nxt else None,
+    }
+    save_state(state, run_id)
+    if nxt is None:
+        print(json.dumps({"all_done": True, "total": len(items), "done": done},
+                         ensure_ascii=False))
+        return 0
+    print(json.dumps({"all_done": False, "total": len(items), "done": done,
+                      "pending": pending, "next": nxt}, ensure_ascii=False))
+    return 0
+
+
 def cmd_show(args: argparse.Namespace) -> int:
     print(json.dumps(load_state(args.run_id), ensure_ascii=False, indent=2))
     return 0
@@ -172,6 +253,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     pm = sub.add_parser("merge-descriptions", parents=[common])
     pm.set_defaults(func=cmd_merge_descriptions)
+
+    pn = sub.add_parser("subq-next", parents=[common],
+                        help="research: next sub-question + fresh/resume cursor")
+    pn.set_defaults(func=cmd_subq_next)
 
     psh = sub.add_parser("show", parents=[common])
     psh.set_defaults(func=cmd_show)
