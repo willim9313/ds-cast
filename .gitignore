@@ -5,6 +5,9 @@
 # Deliverables are reproducible; keep the tree clean by default.
 outputs/
 
+# macOS
+.DS_Store
+
 # Python / uv
 .venv/
 __pycache__/
