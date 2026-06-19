@@ -1,0 +1,28 @@
+[project]
+name = "ds-cast"
+version = "0.1.0"
+description = "DS-CAST — Code, Analysis & Structured Task. An automated data science framework inspired by DS-STAR, built to run symbiotically with Claude Code agents."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # Deterministic helpers (dsstar-run/plan/state) are pure stdlib.
+    # These are for the generated solution.py scripts the Coder writes.
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "matplotlib>=3.7",
+    "openpyxl>=3.1",
+    "tabulate>=0.9",
+]
+
+[project.scripts]
+dsstar-run = "dsstar.run:main"
+dsstar-plan = "dsstar.plan:main"
+dsstar-state = "dsstar.state:main"
+dsstar-finalize = "dsstar.finalize:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dsstar"]

@@ -1,0 +1,20 @@
+{
+  "_comment": "Recommended DS-CAST permission allowlist (DS-STAR-PLAN §8). Merge the 'permissions' block into .claude/settings.json (or settings.local.json) to avoid per-call prompts during a run. For headless DS-CAST+ sub-runs, drop 'Bash(uv add:*)' so parallel sub-runs cannot race the lockfile.",
+  "permissions": {
+    "allow": [
+      "Bash(uv run:*)",
+      "Bash(uv add:*)",
+      "Bash(uv sync:*)",
+      "Read(data/**)",
+      "Read(.dsstar/**)",
+      "Read(outputs/**)",
+      "Write(.dsstar/**)",
+      "Write(outputs/**)",
+      "Edit(.dsstar/**)"
+    ],
+    "deny": [
+      "Write(data/**)",
+      "Edit(data/**)"
+    ]
+  }
+}

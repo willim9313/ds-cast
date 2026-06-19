@@ -1,0 +1,16 @@
+# DS-CAST transient state (single source of truth, but disposable)
+.dsstar/runs/
+.dsstar/current_run
+
+# Deliverables are reproducible; keep the tree clean by default.
+outputs/
+
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.uv/
+
+# Keep data/ tracked structure but not large inputs by default
+data/*
+!data/.gitkeep
